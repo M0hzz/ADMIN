@@ -43,23 +43,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let list2Only: string[];
 
       if (partialMatch) {
-        // Partial matching: check if any item in list1 contains any item in list2 or vice versa
-        common = uniqueList1.filter(item1 => 
-          uniqueList2.some(item2 => item1.includes(item2) || item2.includes(item1))
-        );
-        
-        list1Only = uniqueList1.filter(item1 => 
-          !uniqueList2.some(item2 => item1.includes(item2) || item2.includes(item1))
-        );
-        
-        list2Only = uniqueList2.filter(item2 => 
-          !uniqueList1.some(item1 => item1.includes(item2) || item2.includes(item1))
-        );
+        // Optimized partial matching using Set for faster lookups
+        const matchedInList1 = new Set<string>();
+        const matchedInList2 = new Set<string>();
+
+        uniqueList1.forEach(item1 => {
+          for (const item2 of uniqueList2) {
+            if (item1.includes(item2) || item2.includes(item1)) {
+              matchedInList1.add(item1);
+              matchedInList2.add(item2);
+            }
+          }
+        });
+
+        common = uniqueList1.filter(item => matchedInList1.has(item));
+        list1Only = uniqueList1.filter(item => !matchedInList1.has(item));
+        list2Only = uniqueList2.filter(item => !matchedInList2.has(item));
       } else {
-        // Exact matching (original behavior)
-        common = uniqueList1.filter(item => uniqueList2.includes(item));
-        list1Only = uniqueList1.filter(item => !uniqueList2.includes(item));
-        list2Only = uniqueList2.filter(item => !uniqueList1.includes(item));
+        // Exact matching with Set for O(1) lookup
+        const set2 = new Set(uniqueList2);
+        const set1 = new Set(uniqueList1);
+
+        common = uniqueList1.filter(item => set2.has(item));
+        list1Only = uniqueList1.filter(item => !set2.has(item));
+        list2Only = uniqueList2.filter(item => !set1.has(item));
       }
 
       // Calculate statistics
@@ -90,12 +97,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        res.status(400).json({ 
-          message: "Validation error", 
+        res.status(400).json({
+          message: "Validation error",
           errors: error.errors.map(e => ({ field: e.path.join('.'), message: e.message }))
         });
       } else {
-        res.status(500).json({ message: "Internal server error" });
+        console.error('Error processing intersection:', error);
+        res.status(500).json({
+          message: error instanceof Error ? error.message : "Internal server error"
+        });
       }
     }
   });

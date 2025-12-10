@@ -58,7 +58,7 @@ export default function Home() {
         description: `Found ${data.stats.intersectionCount} common values`,
       });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
         title: "Error processing lists",
         description: error.message || "An unexpected error occurred",
@@ -107,9 +107,10 @@ export default function Home() {
         description: "Results have been copied to your clipboard",
       });
     } catch (error) {
+      console.error('Failed to copy to clipboard:', error);
       toast({
         title: "Copy failed",
-        description: "Unable to copy to clipboard",
+        description: error instanceof Error ? error.message : "Unable to copy to clipboard",
         variant: "destructive",
       });
     }
@@ -121,7 +122,7 @@ export default function Home() {
       <header className="border-b border-border bg-card">
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center gap-3">
-            <Merge className="text-primary text-2xl h-8 w-8" />
+            <Merge className="text-primary text-2xl h-8 w-8" aria-hidden="true" />
             <h1 className="text-2xl font-bold text-foreground">List Intersection Tool</h1>
           </div>
           <p className="text-muted-foreground mt-2 text-sm">Find common values between two lists quickly and accurately</p>
@@ -244,11 +245,12 @@ export default function Home() {
                 onClick={handleProcessLists}
                 disabled={intersectionMutation.isPending || list1.length === 0 || list2.length === 0}
                 className="flex items-center gap-2"
+                aria-label="Find intersection between lists"
               >
                 {intersectionMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Play className="h-4 w-4" />
+                  <Play className="h-4 w-4" aria-hidden="true" />
                 )}
                 Find Intersection
               </Button>
