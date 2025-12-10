@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { useDebounce } from "@/hooks/use-debounce";
 import { Eye, Search, Upload } from "lucide-react";
 
 interface TableRow {
@@ -18,6 +19,9 @@ export default function Visibility() {
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number | null>(null);
   const [highlightedCells, setHighlightedCells] = useState<Set<string>>(new Set());
   const { toast } = useToast();
+
+  // Debounce search query for better performance
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   const parseTableData = useCallback((input: string): TableRow[] => {
     if (!input.trim()) return [];
@@ -37,19 +41,19 @@ export default function Visibility() {
   }, [maxCols, rows.length]);
 
   const filteredRows = useMemo(() => {
-    if (!searchQuery.trim()) return rows;
-    const query = searchQuery.toLowerCase();
+    if (!debouncedSearchQuery.trim()) return rows;
+    const query = debouncedSearchQuery.toLowerCase();
     return rows.filter((row) =>
       row.cells.some((cell) => cell.toLowerCase().includes(query))
     );
-  }, [rows, searchQuery]);
+  }, [rows, debouncedSearchQuery]);
 
-  const handleSearch = (query: string) => {
-    setSearchQuery(query);
+  // Update highlighted cells based on debounced search query
+  useMemo(() => {
     const cellIds = new Set<string>();
 
-    if (query.trim()) {
-      const lowerQuery = query.toLowerCase();
+    if (debouncedSearchQuery.trim()) {
+      const lowerQuery = debouncedSearchQuery.toLowerCase();
       rows.forEach((row) => {
         row.cells.forEach((cell, colIndex) => {
           if (cell.toLowerCase().includes(lowerQuery)) {
@@ -60,7 +64,7 @@ export default function Visibility() {
     }
 
     setHighlightedCells(cellIds);
-  };
+  }, [rows, debouncedSearchQuery]);
 
   const handleColumnSelect = (colIndex: number) => {
     if (selectedColumnIndex === colIndex) {
@@ -95,7 +99,7 @@ export default function Visibility() {
       <header className="border-b border-border bg-card">
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center gap-3">
-            <Eye className="text-primary text-2xl h-8 w-8" />
+            <Eye className="text-primary text-2xl h-8 w-8" aria-hidden="true" />
             <h1 className="text-2xl font-bold text-foreground">Data Visibility</h1>
           </div>
           <p className="text-muted-foreground mt-2 text-sm">
@@ -148,7 +152,7 @@ export default function Visibility() {
               id="search-input"
               data-testid="input-search"
               value={searchQuery}
-              onChange={(e) => handleSearch(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Type to search instantly..."
               className="mt-2"
             />
@@ -169,10 +173,10 @@ export default function Visibility() {
           <Card className="mb-8 shadow-sm overflow-hidden">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="bg-muted/50 border-b border-border">
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-card-foreground border-r border-border w-12">
+                <table className="w-full border-collapse" role="table" aria-label="Data table with search and column selection">
+                  <thead role="rowgroup">
+                    <tr className="bg-muted/50 border-b border-border" role="row">
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-card-foreground border-r border-border w-12" role="columnheader" scope="col">
                         #
                       </th>
                       {columnHeaders.map((header, colIndex) => (
@@ -180,6 +184,16 @@ export default function Visibility() {
                           key={colIndex}
                           data-testid={`header-col-${colIndex}`}
                           onClick={() => handleColumnSelect(colIndex)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleColumnSelect(colIndex);
+                            }
+                          }}
+                          tabIndex={0}
+                          role="columnheader"
+                          scope="col"
+                          aria-sort={selectedColumnIndex === colIndex ? "ascending" : "none"}
                           className={`px-4 py-3 text-left text-sm font-semibold cursor-pointer transition-all border-r border-border hover:bg-primary/10 ${
                             selectedColumnIndex === colIndex
                               ? "bg-primary/20 text-primary"
@@ -196,14 +210,15 @@ export default function Visibility() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {filteredRows.map((row, rowIndex) => (
                       <tr
                         key={row.id}
                         data-testid={`row-${rowIndex}`}
                         className="border-b border-border hover:bg-muted/30 transition-colors"
+                        role="row"
                       >
-                        <td className="px-4 py-3 text-sm text-muted-foreground font-mono bg-muted/20 border-r border-border w-12">
+                        <td className="px-4 py-3 text-sm text-muted-foreground font-mono bg-muted/20 border-r border-border w-12" role="cell">
                           {rowIndex + 1}
                         </td>
                         {Array.from({ length: maxCols }).map((_, colIndex) => {
@@ -215,6 +230,7 @@ export default function Visibility() {
                             <td
                               key={colIndex}
                               data-testid={`cell-${rowIndex}-${colIndex}`}
+                              role="cell"
                               className={`px-4 py-3 text-sm font-mono border-r border-border transition-all duration-300 ${
                                 isHighlighted
                                   ? "bg-primary/40 text-primary font-semibold shadow-md"

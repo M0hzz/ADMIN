@@ -81,7 +81,8 @@ export default function Manipulator() {
     } else if (customPattern) {
       try {
         pattern = new RegExp(customPattern, "g");
-      } catch {
+      } catch (error) {
+        console.error('Invalid regex pattern:', error);
         return [];
       }
     } else if (selectedPreset) {
@@ -109,10 +110,11 @@ export default function Manipulator() {
         title: "Copied to clipboard",
         description: `${extractedData.length} extracted items copied`,
       });
-    } catch {
+    } catch (error) {
+      console.error('Failed to copy extracted data:', error);
       toast({
         title: "Copy failed",
-        description: "Unable to copy to clipboard",
+        description: error instanceof Error ? error.message : "Unable to copy to clipboard",
         variant: "destructive",
       });
     }
@@ -152,10 +154,11 @@ export default function Manipulator() {
         title: "Copied to clipboard",
         description: "Formatted list copied successfully",
       });
-    } catch {
+    } catch (error) {
+      console.error('Failed to copy output:', error);
       toast({
         title: "Copy failed",
-        description: "Unable to copy to clipboard",
+        description: error instanceof Error ? error.message : "Unable to copy to clipboard",
         variant: "destructive",
       });
     }
@@ -180,7 +183,7 @@ export default function Manipulator() {
       <header className="border-b border-border bg-card">
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center gap-3">
-            <Wand2 className="text-primary text-2xl h-8 w-8" />
+            <Wand2 className="text-primary text-2xl h-8 w-8" aria-hidden="true" />
             <h1 className="text-2xl font-bold text-foreground">List Manipulator</h1>
           </div>
           <p className="text-muted-foreground mt-2 text-sm">
