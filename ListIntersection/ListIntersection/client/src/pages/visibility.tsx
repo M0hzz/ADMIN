@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,7 +49,7 @@ export default function Visibility() {
   }, [rows, debouncedSearchQuery]);
 
   // Update highlighted cells based on debounced search query
-  useMemo(() => {
+  useEffect(() => {
     const cellIds = new Set<string>();
 
     if (debouncedSearchQuery.trim()) {
